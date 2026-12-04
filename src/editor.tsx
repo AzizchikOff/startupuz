@@ -1,0 +1,96 @@
+import {useEffect,useRef,useState} from 'react';
+import type {FormEvent} from 'react';
+import {Link,useNavigate} from 'react-router-dom';
+import {ArrowLeft,ArrowRight,Check,Paperclip} from 'lucide-react';
+import {api,errorText,money} from './data';
+import {Chip,Empty,ErrorLine,Heading,useWorkspace} from './ui';
+
+const steps=['Asosiy ma’lumot','Muammo va yechim','Jamoa va mablag‘','Materiallar','Oldindan ko‘rish'];
+const limits={title:80,summary:160,city:80,problem:2000,solution:2000,market:2000,team:1000,plan:2000,demo:500};
+const labels={title:'Loyiha nomi',summary:'Qisqa tavsif',city:'Hudud',problem:'Muammo',solution:'Yechim',market:'Bozor va natijalar',team:'Jamoa',plan:'Mablag‘dan foydalanish',demo:'Demo havolasi (HTTPS)'};
+type Field=keyof typeof limits;
+type Draft=Record<Field,string>&{category:string;stage:string;currency:string;funding:boolean;amount:string;asset:string;public_pdf:boolean};
+export default function Editor({id}:{id:number|null}){
+  const {cabinet,categories,stages,reload,toast}=useWorkspace();
+  const p=cabinet.mine.find(item=>item.id===id);
+  const [draft,setDraft]=useState<Draft>(()=>({title:p?.title??'',summary:p?.summary??'',city:p?.city??'',problem:p?.problem??'',solution:p?.solution??'',market:p?.market??'',team:p?.team??'',plan:p?.plan??'',demo:p?.demo??'',
+    category:p?.category??'',stage:p?.stage??'',currency:p?.currency??'USD',funding:p?.funding??false,amount:String(p?.amount??''),asset:typeof p?.asset==='string'?p.asset:'',public_pdf:p?.public_pdf??false}));
+  const [step,setStep]=useState(p?.step??0);
+  const [currentId,setCurrentId]=useState(id);
+  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[saved,setSaved]=useState(false),[progress,setProgress]=useState<number|null>(null);
+  const [invalid,setInvalid]=useState('');
+  const form=useRef<HTMLFormElement>(null);
+  const upload=useRef<{cancel:()=>void}|null>(null);
+  const navigate=useNavigate();
+  useEffect(()=>()=>upload.current?.cancel(),[]);
+  useEffect(()=>{if(invalid)form.current?.querySelector<HTMLElement>('[name="'+invalid+'"]')?.focus();},[invalid,step]);
+  if(id&&!p||p&&!['draft','changes','published','archived'].includes(p.state))return <Empty>Bu loyihani hozir tahrirlab bo‘lmaydi. <Link to="/kabinet/loyihalar">Loyihalarim</Link></Empty>;
+  function change<K extends keyof Draft>(key:K,value:Draft[K]){setDraft(d=>({...d,[key]:value}));setSaved(false);if(key===invalid){setInvalid('');setError('');}}
+  function check(index:number){
+    const need:Partial<Record<Field,number>>=index===0?{title:3,summary:20,city:2}:index===1?{problem:30,solution:30}:index===2?{team:3}:{};
+    if(index===0&&!draft.category)return ['category','Yo‘nalishni tanlang.'];
+    if(index===0&&!draft.stage)return ['stage','Bosqichni tanlang.'];
+    for(const [k,length] of Object.entries(need))if(draft[k as Field].trim().length<length)return [k,labels[k as Field]+' kamida '+length+' belgi bo‘lsin.'];
+    if(index===2&&draft.funding&&(!/^\d{1,12}$/.test(draft.amount)||Number(draft.amount)<1))return ['amount','Musbat butun summa kiriting.'];
+    if(index===3&&draft.demo){try{const url=new URL(draft.demo);if(url.protocol!=='https:'||url.username||url.password)throw new Error();}catch{return ['demo','To‘g‘ri HTTPS havola kiriting.'];}}
+    return null;
+  }
+  function validate(index:number){
+    const result=check(index);
+    if(!result)return true;
+    setInvalid(result[0]);setError(result[1]);setStep(index);return false;
+  }
+  async function save(submit:boolean){
+    if(busy||progress!==null)return;
+    setError('');setInvalid('');
+    if(submit&&![0,1,2,3].every(validate))return;
+    setBusy(true);
+    try{const result=await api<{id:number}>('save',{...draft,id:currentId,step,submit});setCurrentId(result.id);await reload();
+      if(submit){toast('Loyiha tekshiruvga yuborildi.');navigate('/kabinet/loyihalar');}
+      else {setSaved(true);if(!id)navigate('/kabinet/loyihalar/'+result.id,{replace:true});toast('Qoralama saqlandi.');}
+    }catch(err){setError(errorText(err));}finally{setBusy(false);}
+  }
+  function attach(file:File){
+    setError('');
+    if(!/\.pdf$/i.test(file.name)||file.size>20*1024*1024){setError('20 MB gacha PDF fayl tanlang.');return;}
+    const reader=new FileReader(), xhr=new XMLHttpRequest();
+    setProgress(0);
+    function finish(message?:string){upload.current=null;setProgress(null);if(message)setError(message);}
+    upload.current={cancel:()=>{if(reader.readyState===1)reader.abort();else xhr.abort();}};
+    reader.onabort=()=>finish('Yuklash bekor qilindi.');
+    reader.onerror=()=>finish('Faylni o‘qib bo‘lmadi.');
+    reader.onload=()=>{
+      xhr.open('POST','/api/upload');xhr.responseType='json';xhr.setRequestHeader('Content-Type','application/json');
+      xhr.upload.onprogress=e=>{if(e.lengthComputable)setProgress(Math.round(e.loaded/e.total*100));};
+      xhr.onload=()=>{if(xhr.status===200){change('asset',xhr.response.asset);finish();}else finish(xhr.response?.error||'Yuklashda xato.');};
+      xhr.onerror=()=>finish('Ulanish uzildi. Qayta urinib ko‘ring.');xhr.onabort=()=>finish('Yuklash bekor qilindi.');
+      xhr.send(JSON.stringify({data:String(reader.result).split(',')[1]}));
+    };
+    reader.readAsDataURL(file);
+  }
+  const field=(name:Field,multi=false)=><label>{labels[name]}{multi?<textarea name={name} maxLength={limits[name]} value={draft[name]} aria-invalid={invalid===name} onChange={e=>change(name,e.target.value)}/>:<input name={name} maxLength={limits[name]} value={draft[name]} aria-invalid={invalid===name} onChange={e=>change(name,e.target.value)}/>}</label>;
+  function submit(e:FormEvent<HTMLFormElement>){e.preventDefault();if(step===4)save(true);}
+  return <><Heading title={id?'Loyihani tahrirlash':'Yangi loyiha'} description="Loyihani qoralama saqlang yoki tayyor bo‘lganda tekshiruvga yuboring."/>
+    {p?.reason&&<div className="panel"><strong>Moderator izohi</strong><p>{p.reason}</p></div>}
+    <ol className="step-track">{steps.map((name,index)=><li key={name} aria-current={index===step?'step':undefined}><span>{index<step?<Check size={14}/>:index+1}</span>{name}</li>)}</ol>
+    <form ref={form} onSubmit={submit} className="panel stack editor" noValidate>
+      <h2>{steps[step]}</h2>
+      {step===0&&<>{field('title')}{field('summary',true)}<div className="form-grid"><label>Yo‘nalish<select name="category" value={draft.category} onChange={e=>change('category',e.target.value)}><option value="">Tanlang</option>{categories.map(c=><option key={c}>{c}</option>)}</select></label>
+        <label>Bosqich<select name="stage" value={draft.stage} onChange={e=>change('stage',e.target.value)}><option value="">Tanlang</option>{stages.map(s=><option key={s}>{s}</option>)}</select></label></div>{field('city')}</>}
+      {step===1&&<>{field('problem',true)}{field('solution',true)}{field('market',true)}</>}
+      {step===2&&<>{field('team',true)}<label className="check"><input type="checkbox" checked={draft.funding} onChange={e=>change('funding',e.target.checked)}/> Investitsiya izlayapmiz</label>
+        {draft.funding&&<div className="form-grid"><label>Summa<input name="amount" type="number" min="1" max="999999999999" value={draft.amount} onChange={e=>change('amount',e.target.value)}/></label>
+        <label>Valyuta<select value={draft.currency} onChange={e=>change('currency',e.target.value)}><option>USD</option><option>UZS</option></select></label></div>}{field('plan',true)}</>}
+      {step===3&&<>{field('demo')}<label><span className="flex items-center gap-2"><Paperclip size={16}/> Pitch deck PDF · 20 MB gacha</span><input type="file" accept="application/pdf,.pdf" disabled={progress!==null} onChange={e=>{const file=e.currentTarget.files?.[0];if(file)attach(file);e.currentTarget.value='';}}/></label>
+        {progress!==null&&<div className="stack"><progress max={100} value={progress}/><button className="btn ghost" type="button" onClick={()=>upload.current?.cancel()}>Bekor qilish</button></div>}
+        {draft.asset&&<div className="flex flex-wrap items-center gap-3"><Chip>PDF biriktirilgan</Chip><button className="text-btn" type="button" onClick={()=>change('asset','')}>Olib tashlash</button></div>}
+        <label className="check"><input type="checkbox" checked={draft.public_pdf} onChange={e=>change('public_pdf',e.target.checked)}/> PDF hammaga ochiq bo‘lsin</label></>}
+      {step===4&&<article className="preview stack"><div className="flex flex-wrap gap-2"><Chip>{draft.category}</Chip><Chip>{draft.stage}</Chip><Chip>{draft.city}</Chip></div>
+        <h3>{draft.title}</h3><p>{draft.summary}</p><strong>{draft.funding&&draft.amount?money(Number(draft.amount),draft.currency):'Investitsiya izlamayapti'}</strong>
+        {(['problem','solution','market','team','plan','demo'] as const).map(k=>draft[k]&&<div key={k}><h3>{labels[k]}</h3><p className="whitespace-pre-wrap">{draft[k]}</p></div>)}{draft.asset&&<Chip>PDF biriktirilgan</Chip>}</article>}
+      <ErrorLine text={error}/><div className="flex flex-wrap gap-2">{step>0&&<button className="btn ghost" type="button" onClick={()=>{setStep(step-1);setError('');setInvalid('');}}><ArrowLeft size={17}/> Orqaga</button>}
+        <button className="btn ghost" type="button" disabled={busy||progress!==null} onClick={()=>save(false)}>{busy?'Saqlanmoqda…':'Qoralama saqlash'}</button>
+        {step<4?<button className="btn primary" type="button" disabled={busy||progress!==null} onClick={()=>{if(validate(step)){setStep(step+1);setError('');setInvalid('');}}}>Keyingisi <ArrowRight size={17}/></button>:<button className="btn primary" disabled={busy||progress!==null}>Tekshiruvga yuborish <ArrowRight size={17}/></button>}</div>
+      {saved&&<p role="status">Qoralama saqlandi.</p>}
+    </form></>;
+}

@@ -1,0 +1,80 @@
+[
+  {
+    "title": "AgroScan",
+    "category": "AgroTech",
+    "stage": "Prototip",
+    "summary": "Fermerlar uchun o‘simlik holatini surat orqali baholash vositasi.",
+    "amount": 20000,
+    "city": "Namangan",
+    "problem": "Daladagi o‘simlik muammolari ko‘pincha kech aniqlanadi.",
+    "solution": "Fermer barg suratini yuklaydi va tekshiruv natijasini ilovada ko‘radi.",
+    "currency": "USD",
+    "funding": true,
+    "team": "Dilshod Karimov — asoschi"
+  },
+  {
+    "title": "Ustozly",
+    "category": "EdTech",
+    "stage": "MVP",
+    "summary": "O‘quvchilar uchun fan va daraja bo‘yicha repetitor topish xizmati.",
+    "amount": 35000,
+    "city": "Toshkent",
+    "problem": "Ota-onalar mos repetitorni topishga ko‘p vaqt sarflaydi.",
+    "solution": "Fan, daraja va bo‘sh vaqt bo‘yicha o‘qituvchi tanlash mumkin.",
+    "currency": "USD",
+    "funding": true,
+    "team": "Dilshod Karimov — asoschi"
+  },
+  {
+    "title": "Hisobchi",
+    "category": "SaaS",
+    "stage": "Ilk mijozlar",
+    "summary": "Kichik biznes uchun savdo va xarajatlarni bitta joyda yuritish.",
+    "amount": 50000,
+    "city": "Samarqand",
+    "problem": "Savdo va xarajatlar turli jadvallar va daftarlarda yuritiladi.",
+    "solution": "Bitta panelda kunlik savdo, xarajat va qoldiq kuzatiladi.",
+    "currency": "USD",
+    "funding": true,
+    "team": "Dilshod Karimov — asoschi"
+  },
+  {
+    "title": "MedNav",
+    "category": "HealthTech",
+    "stage": "G‘oya",
+    "summary": "Klinikalar uchun qabul navbatini boshqarish tizimi.",
+    "amount": 15000,
+    "city": "Andijon",
+    "problem": "Bemorlar qabul vaqtini oldindan aniqlashda qiynaladi.",
+    "solution": "Klinika bo‘sh vaqtlarni e’lon qiladi va bemor vaqt band qiladi.",
+    "currency": "USD",
+    "funding": true,
+    "team": "Dilshod Karimov — asoschi"
+  },
+  {
+    "title": "PayTrack",
+    "category": "FinTech",
+    "stage": "MVP",
+    "summary": "Tadbirkorlar uchun hisob-fakturalar va to‘lovlarni kuzatish paneli.",
+    "amount": 45000,
+    "city": "Toshkent",
+    "problem": "Kichik korxonalar muddati o‘tgan to‘lovlarni qo‘lda kuzatadi.",
+    "solution": "Hisob-fakturalar va to‘lov eslatmalari bitta panelda yig‘iladi.",
+    "currency": "USD",
+    "funding": true,
+    "team": "Dilshod Karimov — asoschi"
+  },
+  {
+    "title": "TilBot",
+    "category": "AI",
+    "stage": "Prototip",
+    "summary": "O‘zbekcha suhbat orqali til mashqini tashkil qiluvchi yordamchi.",
+    "amount": 28000,
+    "city": "Farg‘ona",
+    "problem": "Til o‘rganuvchilarda muntazam suhbat mashqi yetishmaydi.",
+    "solution": "Qisqa interaktiv mashg‘ulotlar va kundalik fikr-mulohaza taklif etiladi.",
+    "currency": "USD",
+    "funding": true,
+    "team": "Dilshod Karimov — asoschi"
+  }
+]

@@ -1,0 +1,18 @@
+[
+  {
+    "title":"Mahalla Ustasi","category":"SaaS","stage":"G‘oya","city":"Namangan","funding":true,"amount":12000,"currency":"USD",
+    "summary":"Mahalliy ustalarni topish, ishni rejalash va xizmat sifatini baholash uchun platforma.",
+    "problem":"Usta topish ko‘pincha tanishlar tavsiyasiga bog‘liq. Narx, bo‘sh vaqt va ish sifati haqida oldindan ma’lumot kam.",
+    "solution":"Mijoz hudud va xizmat turini tanlaydi. Ustalar narx oralig‘i va bo‘sh vaqtini ko‘rsatadi, mijoz bajarilgan ishga baho beradi.",
+    "team":"Demo asoschi — mahsulot va pilot sinov",
+    "plan":"Namanganda 20 nafar usta bilan pilot, mijozlar uchun katalog va buyurtma formasini ishlab chiqish."
+  },
+  {
+    "title":"SuvNavbat","category":"AgroTech","stage":"G‘oya","city":"Farg‘ona","funding":true,"amount":18000,"currency":"USD",
+    "summary":"Fermer va suv taqsimotchilari uchun sug‘orish navbati hamda eslatmalarni boshqarish.",
+    "problem":"Sug‘orish jadvali og‘zaki yoki guruh chatlarda yuritilganda navbatdagi o‘zgarishlar hamma fermerga vaqtida yetib bormaydi.",
+    "solution":"Taqsimotchi jadvalni e’lon qiladi. Fermer o‘z navbatini ko‘radi, o‘zgarish haqida eslatma oladi va bajarilgan sug‘orishni belgilaydi.",
+    "team":"Demo asoschi — dala sinovi va mahsulot",
+    "plan":"Ikki hududda sinov, mobil interfeys va o‘zgarishlar uchun bildirishnomalar."
+  }
+]
