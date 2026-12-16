@@ -1,0 +1,30 @@
+services:
+  - type: web
+    name: startuphub-uz
+    runtime: node
+    plan: free
+    autoDeployTrigger: "off"
+    region: frankfurt
+    branch: main
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: node server.js --demo
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: STARTUPHUB_SECURE_COOKIE
+        value: "1"
+      - key: STARTUPHUB_TRUST_PROXY
+        value: "1"
+      - key: STARTUPHUB_DB
+        value: /tmp/startuphub.db
+      - key: STARTUPHUB_DEMO_PASSWORD
+        generateValue: true
+      - key: NODE_VERSION
+        value: "24"
+      - key: STARTUPHUB_ADMIN_EMAIL
+        sync: false
+      - key: STARTUPHUB_ADMIN_PASSWORD
+        sync: false

@@ -1,0 +1,27 @@
+# /etc/systemd/system/startuphub.service
+[Unit]
+Description=StartupHub UZ 5.0 Node.js Application
+Documentation=https://github.com/startuphub-uz
+After=network.target
+
+[Service]
+Type=simple
+User=startuphub
+Group=startuphub
+WorkingDirectory=/opt/startuphub
+EnvironmentFile=/opt/startuphub/.env
+ExecStart=/usr/bin/node /opt/startuphub/server.js
+Restart=on-failure
+RestartSec=5
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+# Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/startuphub
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target

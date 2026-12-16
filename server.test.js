@@ -1,3 +1,4 @@
+import {randomUUID} from 'node:crypto';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
@@ -7,11 +8,12 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createInterface} from 'node:readline';
 
-test('Loyiha, moderatsiya, bog‘lanish va PDF ruxsatlari', {timeout:15000}, async t=>{
+test('Loyiha, moderatsiya, bog‘lanish, analitika va PDF ruxsatlari', {timeout:15000}, async t=>{
   const dir=await mkdtemp(join(tmpdir(),'startuphub-'));
+  const adminPassword=randomUUID();
   const processUnderTest=spawn(process.execPath,['server.js','--demo','--port','0'],{
     cwd:new URL('.',import.meta.url),
-    env:{...process.env,STARTUPHUB_DB:join(dir,'test.db'),STARTUPHUB_SECURE_COOKIE:'0'},
+    env:{HOST:'127.0.0.1',STARTUPHUB_ADMIN_EMAIL:'moderator@example.test',STARTUPHUB_ADMIN_PASSWORD:adminPassword,STARTUPHUB_DB:join(dir,'test.db'),STARTUPHUB_SECURE_COOKIE:'0'},
     stdio:['ignore','pipe','inherit'],
   });
   const exited=once(processUnderTest,'exit');
@@ -35,9 +37,30 @@ test('Loyiha, moderatsiya, bog‘lanish va PDF ruxsatlari', {timeout:15000}, asy
     };
   }
   const owner=client(), investor=client(), admin=client(), guest=client();
-  for(const [call,name] of [[owner,'asoschi'],[investor,'investor'],[admin,'admin']]) await call('login',{email:name+'@demo.uz',password:'StartupHub123!'});
-  await guest('register',{email:'test@example.uz',password:'Sinov12345!',name:'Sinovchi',role:'investor'});
-  assert.equal((await guest('bootstrap')).user.role,'investor');
+
+  // Health check endpoint
+  const health=await guest('health');
+  assert.equal(health.ok,true);
+  assert.equal(health.status,'healthy');
+  assert.equal(health.db,'connected');
+
+  // Malformed JSON and invalid Content-Type handling
+  const badJsonRes=await fetch(base+'/api/login',{method:'POST',headers:{'content-type':'application/json'},body:'{broken'});
+  assert.equal(badJsonRes.status,400);
+  assert.equal(typeof (await badJsonRes.json()).error,'string');
+  const badTypeRes=await fetch(base+'/api/login',{method:'POST',headers:{'content-type':'text/plain'},body:'{}'});
+  assert.equal(badTypeRes.status,415);
+
+  for(const [call,name] of [[owner,'asoschi'],[investor,'investor']]) await call('login',{email:name+'@demo.uz',password:'StartupHub123!'});
+  await admin('login',{email:'admin@demo.uz',password:'StartupHub123!'},401);
+  await admin('login',{email:'moderator@example.test',password:adminPassword});
+  await guest('upload',{},401);
+  await guest('register',{email:'role@example.test',password:adminPassword,name:'Role',role:'admin'},400);
+  assert.equal((await investor('cabinet')).analytics,undefined);
+  await guest('register',{email:'test@example.uz',password:'Sinov12345!',name:'Sinovchi',role:'investor',city:'Samarqand'});
+  const guestBoot=await guest('bootstrap');
+  assert.equal(guestBoot.user.role,'investor');
+  assert.equal(guestBoot.user.city,'Samarqand');
   await guest('logout',{});
   assert.equal((await guest('bootstrap')).user,null);
 
@@ -48,6 +71,7 @@ test('Loyiha, moderatsiya, bog‘lanish va PDF ruxsatlari', {timeout:15000}, asy
   const directory=await guest('investors');
   assert.equal(directory.length,1);
   assert.equal(directory[0].contact,undefined);
+  assert.ok(Array.isArray(directory[0].regions));
   const investorId=directory[0].id;
   const invitation={investor:investorId,pid:1,message:'AgroScan loyihamiz bo‘yicha hamkorlikni muhokama qilmoqchimiz.'};
   await owner('invite',{...invitation,pid:ideas[0].id},403);
@@ -68,25 +92,54 @@ test('Loyiha, moderatsiya, bog‘lanish va PDF ruxsatlari', {timeout:15000}, asy
   const conversation=await investor('chat/'+incomingInvite.id);
   assert.equal(conversation.length,1);
   assert.equal(conversation[0].body,message.body);
-  await investor('chat-read',{id:incomingInvite.id,last:conversation[0].id});
+  // Incremental chat polling check
+  assert.deepEqual(await investor(`chat/${incomingInvite.id}?after=${conversation[0].id}`),[]);
+  await owner('message',{id:incomingInvite.id,body:'Ikkinchi xabar',key:'chat-test-unique-2'});
+  const incremental=await investor(`chat/${incomingInvite.id}?after=${conversation[0].id}`);
+  assert.equal(incremental.length,1);
+  assert.equal(incremental[0].body,'Ikkinchi xabar');
+
+  await investor('chat-read',{id:incomingInvite.id,last:incremental[0].id});
   assert.equal((await investor('chats'))[0].unread,0);
   await owner('archive',{pid:1});
   await investor('chat/'+incomingInvite.id,undefined,403);
+
+  // Investor directory regions & visibility
+  await investor('directory',{visible:true,sectors:['SaaS'],stage:'MVP',currency:'USD',min_amount:1000,max_amount:50000,regions:['Namangan','Toshkent']});
+  const updatedDir=await guest('investors');
+  assert.deepEqual(updatedDir[0].regions,['Namangan','Toshkent']);
   await investor('directory',{visible:false});
   assert.deepEqual(await guest('investors'),[]);
 
+  await investor('upload',{},403);
+  await owner('upload',{data:Buffer.from('%PDF-1.4').toString('base64')},400);
+  await owner('profile',{bio:'a'.repeat(65536)},413);
   const pdf=Buffer.from('%PDF-1.4\n%%EOF\n');
   const {asset}=await owner('upload',{data:pdf.toString('base64')});
   const data={title:'Sinov loyihasi',summary:'Yangi loyiha uchun batafsil qisqa tavsif.',category:'SaaS',stage:'MVP',city:'Namangan',
     problem:'Bu loyiha amaliy muammoni sinov asosida ko‘rsatadi.',solution:'Jamoa yagona panel orqali muammoni hal qiladi.',team:'Dilshod — asoschi',
+    business_model:'B2B oylik obuna modeli asosida daromad.',
     funding:true,amount:'1234',currency:'USD',asset,step:3};
   const {id}=await owner('save',data);
   assert.equal((await owner('cabinet')).mine.find(p=>p.id===id).step,3);
+  assert.equal((await owner('cabinet')).mine.find(p=>p.id===id).business_model,data.business_model);
   await owner('save',{...data,id,submit:true});
   assert.ok(!(await guest('bootstrap')).projects.some(p=>p.id===id));
   await investor('moderate',{pid:id,action:'approve'},403);
   await admin('moderate',{pid:id,action:'approve'});
   assert.equal((await guest('bootstrap')).projects.find(p=>p.id===id).asset,true);
+
+  // Admin real database analytics verification
+  const adminCab=await admin('cabinet');
+  assert.ok(adminCab.analytics);
+  assert.equal(adminCab.analytics.projects.visible,(await guest("bootstrap")).projects.length);
+  assert.equal(adminCab.analytics.users.founders,1);
+  assert.equal(adminCab.analytics.users.investors,2);
+  assert.ok(adminCab.analytics.projects.published>=1);
+  assert.equal(adminCab.analytics.moderation.actions.approve,1);
+  assert.ok(adminCab.analytics.categories.some(c=>c.name==='SaaS'));
+  assert.ok(adminCab.analytics.regions.some(r=>r.name==='Namangan'));
+
   await investor('favorite',{pid:id,enabled:true});
   assert.ok((await investor('cabinet')).favorites.includes(id));
   await investor('pdf/'+id,undefined,403);
@@ -102,16 +155,68 @@ test('Loyiha, moderatsiya, bog‘lanish va PDF ruxsatlari', {timeout:15000}, asy
   await owner('archive',{pid:id});
   await investor('pdf/'+id,undefined,404);
   assert.equal((await investor('cabinet')).requests[0].contact,undefined);
+  assert.equal((await investor('cabinet')).requests.find(r=>r.pid===id).title,'Nomsiz loyiha');
+  await investor('user-state',{id:1,active:false,reason:'Test'},403);
   const page=await fetch(base+'/startaplar');
   if(page.status===503)assert.match(await page.text(),/npm run build/);
   else {
     assert.equal(page.status,200);
     const html=await page.text();
     assert.match(html,/StartupHub UZ/);
-    const asset=html.match(/src="(\/assets\/[^"]+)"/)[1];
-    const response=await fetch(base+asset);
+    const assetPath=html.match(/src="(\/assets\/[^"]+)"/)[1];
+    const response=await fetch(base+assetPath);
     assert.equal(response.status,200);
     assert.match(response.headers.get('cache-control'),/immutable/);
     assert.equal((await fetch(base+'/assets/missing.js')).status,404);
   }
+});
+
+test('Render demo, eski admin, cookie, Origin va sessiyani bekor qilish',async t=>{
+  const dir=await mkdtemp(join(tmpdir(),'render-test-'));
+  const file=join(dir,'render.db');
+  const {DatabaseSync}=await import('node:sqlite');
+  const {scryptSync}=await import('node:crypto');
+  const {readFileSync}=await import('node:fs');
+  const db=new DatabaseSync(file);
+  db.exec(readFileSync('schema.sql','utf8'));
+  const legacy='StartupHub123!';
+  const hash='ab:'+scryptSync(legacy,Buffer.from('ab','hex'),64).toString('hex');
+  db.prepare("INSERT INTO users(email,pw,role) VALUES(?,?,'admin')").run('legacy@example.test',hash);
+  const password=randomUUID();
+  const child=spawn(process.execPath,['server.js','--demo'],{
+    env:{RENDER:'true',PORT:'0',STARTUPHUB_DB:file,STARTUPHUB_DEMO_PASSWORD:password},
+    stdio:['ignore','pipe','inherit']
+  });
+  const exited=once(child,'exit');
+  t.after(async()=>{
+    child.kill();
+    await exited;
+    db.close();
+    await rm(dir,{recursive:true,force:true});
+  });
+  const [line]=await Promise.race([once(child.stdout,'data'),exited.then(()=>{throw Error('Render startup failed')})]);
+  const url=new URL(line.toString().trim().split(' → ')[1]);
+  assert.equal(url.hostname,'0.0.0.0');
+  url.hostname='127.0.0.1';
+  const post=(path,body,headers={})=>fetch(url.origin+'/api/'+path,{
+    method:'POST',headers:{'content-type':'application/json',...headers},body:JSON.stringify(body)
+  });
+  assert.equal((await post('login',{email:'legacy@example.test',password:legacy})).status,401);
+  const login={email:'asoschi@demo.uz',password};
+  assert.equal((await post('login',login,{origin:'https://example.test'})).status,403);
+  const result=await post('login',login,{origin:'https://'+url.host});
+  assert.equal(result.status,200);
+  const header=result.headers.get('set-cookie');
+  for(const flag of ['Secure','HttpOnly','SameSite=Strict'])assert.ok(header.includes(flag));
+  const cookie=header.split(';')[0];
+  assert.notEqual(db.prepare('SELECT token FROM sessions').get().token,cookie.split('=')[1]);
+  const stored=db.prepare('SELECT token FROM sessions').get().token;
+  db.prepare('UPDATE sessions SET expires=0 WHERE token=?').run(stored);
+  assert.equal((await fetch(url.origin+'/api/cabinet',{headers:{cookie}})).status,401);
+  db.prepare('UPDATE sessions SET expires=? WHERE token=?').run(Math.floor(Date.now()/1000)+60,stored);
+  assert.equal((await post('logout',{},{cookie})).status,200);
+  assert.equal((await fetch(url.origin+'/api/cabinet',{headers:{cookie}})).status,401);
+  for(let i=0;i<10;i++)assert.equal((await post('login',{})).status,400);
+  assert.equal((await post('login',{})).status,429);
+  assert.equal((await fetch(url.origin+'/api/health')).status,200);
 });

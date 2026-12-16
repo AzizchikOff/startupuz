@@ -1,41 +1,232 @@
 export type Role = 'founder' | 'investor' | 'admin';
 export type Status = 'draft' | 'review' | 'changes' | 'published' | 'archived' | 'hidden' | 'pending' | 'accepted' | 'declined' | 'cancelled' | 'expired';
-export interface User { id:number; name:string; email:string; role:Role; contact:string; bio:string }
+
+export interface User {
+  id: number;
+  name: string;
+  email: string;
+  role: Role;
+  contact: string;
+  bio: string;
+  city: string;
+}
+
 export interface Project {
-  id:number; owner:number; created:number; state:Status; reason?:string;
-  title:string; category:string; stage:string; city:string; summary:string; problem:string; solution:string; team:string;
-  market?:string; plan?:string; demo?:string; asset?:string|boolean; public_pdf?:boolean; step?:number;
-  funding:boolean; amount:number|null; currency:'USD'|'UZS';
+  id: number;
+  owner: number;
+  created: number;
+  state: Status;
+  reason?: string;
+  title: string;
+  category: string;
+  stage: string;
+  city: string;
+  summary: string;
+  problem: string;
+  solution: string;
+  team: string;
+  market?: string;
+  business_model?: string;
+  plan?: string;
+  demo?: string;
+  asset?: string | boolean;
+  public_pdf?: boolean;
+  step?: number;
+  funding: boolean;
+  amount: number | null;
+  currency: 'USD' | 'UZS';
 }
-export interface Investor { id:number; name:string; bio:string; sectors:string[]; stage:string; currency:string; min_amount:number|null; max_amount:number|null }
+
+export interface Investor {
+  id: number;
+  name: string;
+  bio: string;
+  city?: string;
+  sectors: string[];
+  stage: string;
+  currency: string;
+  min_amount: number | null;
+  max_amount: number | null;
+  regions: string[];
+}
+
 export interface Inquiry {
-  id:number; pid:number; title:string; state:Status; message:string; reason?:string; contact?:string;
-  created:number; investor_name:string; founder_name:string; investor_bio:string; invitation:boolean;
+  id: number;
+  pid: number;
+  title: string;
+  state: Status;
+  message: string;
+  reason?: string;
+  contact?: string;
+  created: number;
+  investor_name: string;
+  founder_name: string;
+  investor_bio: string;
+  invitation: boolean;
 }
-export interface Notice { id:number; text:string; seen:0|1 }
+
+export interface Notice {
+  id: number;
+  text: string;
+  seen: 0 | 1;
+}
+
+export interface AdminAnalytics {
+  users: {
+    total: number;
+    active: number;
+    founders: number;
+    activeFounders: number;
+    investors: number;
+    activeInvestors: number;
+    admins: number;
+  };
+  projects: {
+    total: number;
+    draft: number;
+    review: number;
+    changes: number;
+    published: number;
+    archived: number;
+    hidden: number;
+    visible: number;
+    fundingSeeking: number;
+  };
+  categories: { name: string; total: number; published: number }[];
+  regions: { name: string; total: number; published: number }[];
+  requests: {
+    total: number;
+    pending: number;
+    accepted: number;
+    declined: number;
+    cancelled: number;
+    expired: number;
+    invitations: number;
+    investorRequests: number;
+  };
+  moderation: {
+    openReports: number;
+    closedReports: number;
+    totalAudit: number;
+    actions: Record<string, number>;
+  };
+  engagement: {
+    totalFavorites: number;
+    directoryInvestors: number;
+  };
+}
+
 export interface Cabinet {
-  mine:Project[]; favorites:number[]; requests:Inquiry[]; notices:Notice[];
-  queue?:Project[]; reports?:{id:number;pid:number;reason:string}[];
-  users?:{id:number;name:string;role:Role;active:number}[];
-  audit?:{id:number;action:string;target:number;reason:string}[];
+  mine: Project[];
+  favorites: number[];
+  requests: Inquiry[];
+  notices: Notice[];
+  queue?: Project[];
+  reports?: { id: number; pid: number; reason: string }[];
+  users?: { id: number; name: string; role: Role; active: number; city?: string }[];
+  audit?: { id: number; action: string; target: number; reason: string; created?: number }[];
+  analytics?: AdminAnalytics;
 }
-export interface Bootstrap { user:User|null; projects:Project[]; categories:string[]; stages:string[] }
-export interface Chat { id:number; title:string; peer:string; unread:number }
-export interface Message { id:number; sender:number; body:string; created:number }
-export const status:Record<Status,string> = {
-  draft:'Qoralama',review:'Tekshiruvda',changes:'Tuzatish kerak',published:'E’lon qilingan',archived:'Arxivlangan',hidden:'Yashirilgan',
-  pending:'Kutilmoqda',accepted:'Qabul qilindi',declined:'Rad etildi',cancelled:'Bekor qilindi',expired:'Muddati tugadi',
+
+export interface Bootstrap {
+  temporaryDemo?: boolean;
+  user: User | null;
+  projects: Project[];
+  categories: string[];
+  stages: string[];
+  regions: string[];
+}
+
+export interface Chat {
+  id: number;
+  title: string;
+  peer: string;
+  unread: number;
+}
+
+export interface Message {
+  id: number;
+  sender: number;
+  body: string;
+  created: number;
+}
+
+export const status: Record<Status, string> = {
+  draft: 'Qoralama',
+  review: 'Tekshiruvda',
+  changes: 'Tuzatish kerak',
+  published: 'E’lon qilingan',
+  archived: 'Arxivlangan',
+  hidden: 'Yashirilgan',
+  pending: 'Kutilmoqda',
+  accepted: 'Qabul qilindi',
+  declined: 'Rad etildi',
+  cancelled: 'Bekor qilindi',
+  expired: 'Muddati tugadi',
 };
-export const roles = {founder:'Asoschi',investor:'Investor',admin:'Admin'};
-export async function api<T=unknown>(route:string, body?:object, signal?:AbortSignal):Promise<T> {
-  const response = await fetch('/api/'+route,{signal,...(body===undefined?{}:{
-    method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),
-  })});
-  const data = await response.json();
-  if(!response.ok) throw new Error(data.error || 'So‘rovni bajarib bo‘lmadi.');
+
+export const roles: Record<Role, string> = {
+  founder: 'Asoschi',
+  investor: 'Investor',
+  admin: 'Admin',
+};
+
+export async function api<T = unknown>(route: string, body?: object, signal?: AbortSignal): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch('/api/' + route, {
+      signal,
+      ...(body === undefined
+        ? {}
+        : {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+          }),
+    });
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') throw err;
+    throw new Error('Serverga ulanib bo‘lmadi. Internet yoki server holatini tekshiring.');
+  }
+
+  const rawText = await response.text();
+  let data: unknown = null;
+  if (rawText.trim()) {
+    try {
+      data = JSON.parse(rawText);
+    } catch {
+      if (!response.ok) {
+        throw new Error(`Server xatosi (${response.status}). Birozdan so‘ng qayta urinib ko‘ring.`);
+      }
+      throw new Error('Serverdan noto‘g‘ri JSON javobi keldi.');
+    }
+  }
+
+  if (!response.ok) {
+    const serverMsg =
+      data && typeof data === 'object' && 'error' in data && typeof (data as { error: unknown }).error === 'string'
+        ? (data as { error: string }).error
+        : '';
+    throw new Error(serverMsg || `So‘rovni bajarib bo‘lmadi (${response.status}).`);
+  }
+
+  if (data === null || typeof data !== 'object') {
+    throw new Error('API javobi kutilgan formatda emas.');
+  }
   return data as T;
 }
-export const normalize = (value:string) => value.toLowerCase().replace(/[‘’`ʻʼ]/g,"'").trim();
-export const money = (value:number, currency:string) => new Intl.NumberFormat('uz-UZ').format(value)+' '+currency;
-export const funding = (project:Project) => project.funding && project.amount ? money(project.amount,project.currency) : 'Investitsiya izlamayapti';
-export const errorText = (error:unknown) => error instanceof Error?error.message:'Xatolik yuz berdi.';
+
+export const normalize = (value: string) => value.toLowerCase().replace(/[‘’`ʻʼ]/g, "'").trim();
+
+const amounts = new Intl.NumberFormat('uz-UZ');
+export const money = (value: number, currency: string) =>
+  amounts.format(value) + (currency ? ' ' + currency : '');
+
+export const funding = (project: Pick<Project, 'funding' | 'amount' | 'currency'>) =>
+  project.funding && project.amount ? money(project.amount, project.currency) : 'Investitsiya izlamayapti';
+
+export const errorText = (error: unknown) => {
+  if (error instanceof DOMException && error.name === 'AbortError') return '';
+  if (error instanceof Error) return error.message;
+  return 'Kutilmagan xatolik yuz berdi.';
+};
