@@ -610,7 +610,10 @@ const server=createServer(async(req,res)=>{
       check(req.headers['sec-fetch-site']!=='cross-site');
       if(production && req.headers.origin) {
         const allowedOrigin=process.env.STARTUPHUB_PUBLIC_ORIGIN || 'https://'+req.headers.host;
-        check(req.headers.origin===allowedOrigin);
+        const renderOrigin=process.env.RENDER_EXTERNAL_URL;
+        const directDemo=values.demo && process.env.RENDER==='true' &&
+          /^https:\/\/[a-z0-9-]+\.onrender\.com$/.test(renderOrigin) && req.headers.origin===renderOrigin;
+        check(req.headers.origin===allowedOrigin || directDemo);
       }
       if(action==='upload'){
         const uploader=account(token);

@@ -196,7 +196,7 @@ test('Render demo, eski admin, cookie, Origin va sessiyani bekor qilish',async t
   db.prepare("INSERT INTO users(email,pw,role) VALUES(?,?,'admin')").run('legacy@example.test',hash);
   const password=randomUUID();
   const child=spawn(process.execPath,['server.js','--demo'],{
-    env:{RENDER:'true',STARTUPHUB_PUBLIC_ORIGIN:'https://startupuz-teal.vercel.app',PORT:'0',STARTUPHUB_DB:file,STARTUPHUB_DEMO_PASSWORD:password},
+    env:{RENDER:'true',RENDER_EXTERNAL_URL:'https://demo-test.onrender.com',STARTUPHUB_PUBLIC_ORIGIN:'https://startupuz-teal.vercel.app',PORT:'0',STARTUPHUB_DB:file,STARTUPHUB_DEMO_PASSWORD:password},
     stdio:['ignore','pipe','inherit']
   });
   const exited=once(child,'exit');
@@ -237,9 +237,10 @@ test('Render demo, eski admin, cookie, Origin va sessiyani bekor qilish',async t
   db.prepare('UPDATE sessions SET expires=? WHERE token=?').run(Math.floor(Date.now()/1000)+60,stored);
   assert.equal((await post('logout',{},{cookie})).status,200);
   assert.equal((await fetch(url.origin+'/api/cabinet',{headers:{cookie}})).status,401);
+  assert.equal((await post('register',{},{origin:'https://other.onrender.com'})).status,403);
   const registration={email:'demo@example.org',password:randomUUID(),name:'Demo',role:'founder',city:'Toshkent'};
   assert.equal((await post('register',registration)).status,400);
-  assert.equal((await post('register',{...registration,email:'demo@example.test'})).status,200);
+  assert.equal((await post('register',{...registration,email:'demo@example.test'},{origin:'https://demo-test.onrender.com'})).status,200);
   for(let i=0;i<8;i++)assert.equal((await post('login',{})).status,400);
   assert.equal((await post('login',{})).status,429);
   assert.equal((await fetch(url.origin+'/api/health')).status,200);
