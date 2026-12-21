@@ -30,4 +30,7 @@ test('Tayyorlik bo‘sh loyiha uchun 0, to‘liq loyiha uchun 100',()=>{
   assert.equal(complete.score,100);
   assert.equal(complete.recommendations.length,0);
   assert.equal(ready({stage:'constructor'}).score,0);
+  const noStage=ready({problem:text,solution:text,team:text,market:text,business_model:text,asset:true});
+  assert.equal(noStage.recommendations[0].stepIndex,0);
+  assert.equal(ready({stage:'MVP',demo:'https://user:pass@example.test'}).criteria[1].score,20);
 });

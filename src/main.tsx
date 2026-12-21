@@ -52,9 +52,14 @@ function App() {
 
   useEffect(() => {
     setOpen(false);
-    window.scrollTo(0, 0);
-    if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
-  }, [location.pathname, location.hash]);
+    if (!location.hash) {
+      window.scrollTo(0, 0);
+      return;
+    }
+    if (!loading) {
+      document.getElementById(location.hash.slice(1))?.scrollIntoView();
+    }
+  }, [location.pathname, location.hash, loading]);
 
   useEffect(() => {
     if (!boot?.user) return;
@@ -208,6 +213,7 @@ function App() {
                 <button
                   className="btn primary sm"
                   onClick={() => {
+                    setError('');
                     setLoading(true);
                     reload().catch((err) => {
                       setError(errorText(err));
@@ -221,6 +227,7 @@ function App() {
             </div>
           ) : loading || !workspaceValue ? (
             <div className="frame section">
+              <p>Serverga ulanmoqda. Dastlabki yuklanish bir daqiqadan ko‘proq davom etishi mumkin.</p>
               <div className="skeleton" role="status" aria-label="Yuklanmoqda" />
             </div>
           ) : (

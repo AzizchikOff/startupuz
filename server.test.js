@@ -104,12 +104,18 @@ test('Loyiha, moderatsiya, bog‘lanish, analitika va PDF ruxsatlari', {timeout:
   await owner('archive',{pid:1});
   await investor('chat/'+incomingInvite.id,undefined,403);
 
-  // Investor directory regions & visibility
-  await investor('directory',{visible:true,sectors:['SaaS'],stage:'MVP',currency:'USD',min_amount:1000,max_amount:50000,regions:['Namangan','Toshkent']});
+  // Investor directory regions & visibility & whitespace validation
+  await investor('directory',{visible:true,sectors:['SaaS'],stage:'MVP',currency:'USD',min_amount:'   ',max_amount:50000,regions:['Namangan','Toshkent']});
   const updatedDir=await guest('investors');
+  assert.equal(updatedDir[0].min_amount,null);
   assert.deepEqual(updatedDir[0].regions,['Namangan','Toshkent']);
   await investor('directory',{visible:false});
   assert.deepEqual(await guest('investors'),[]);
+
+  // Invalid save id=0 and invalid demo URL checks
+  await owner('save',{id:0,title:'Xato ID'},404);
+  await owner('save',{title:'Demo Xato',demo:'http://example.uz'},400);
+  await owner('save',{title:'Demo Auth',demo:'https://u:p@example.uz'},400);
 
   await investor('upload',{},403);
   await owner('upload',{data:Buffer.from('%PDF-1.4').toString('base64')},400);
@@ -156,7 +162,13 @@ test('Loyiha, moderatsiya, bog‘lanish, analitika va PDF ruxsatlari', {timeout:
   await investor('pdf/'+id,undefined,404);
   assert.equal((await investor('cabinet')).requests[0].contact,undefined);
   assert.equal((await investor('cabinet')).requests.find(r=>r.pid===id).title,'Nomsiz loyiha');
+  await admin('report-close',{id:99999,reason:'Mavjud emas'},404);
   await investor('user-state',{id:1,active:false,reason:'Test'},403);
+  await admin('user-state',{id:1,active:false,reason:'Tekshiruv uchun'});
+  await owner('cabinet',undefined,401);
+  await admin('user-state',{id:1,active:true,reason:'Tiklash'});
+  assert.equal((await fetch(base+'/assets/bad..name.js')).status,404);
+  assert.equal((await fetch(base+'/assets/..%2Fserver.js')).status,404);
   const page=await fetch(base+'/startaplar');
   if(page.status===503)assert.match(await page.text(),/npm run build/);
   else {
@@ -184,7 +196,7 @@ test('Render demo, eski admin, cookie, Origin va sessiyani bekor qilish',async t
   db.prepare("INSERT INTO users(email,pw,role) VALUES(?,?,'admin')").run('legacy@example.test',hash);
   const password=randomUUID();
   const child=spawn(process.execPath,['server.js','--demo'],{
-    env:{RENDER:'true',PORT:'0',STARTUPHUB_DB:file,STARTUPHUB_DEMO_PASSWORD:password},
+    env:{RENDER:'true',STARTUPHUB_PUBLIC_ORIGIN:'https://startupuz-teal.vercel.app',PORT:'0',STARTUPHUB_DB:file,STARTUPHUB_DEMO_PASSWORD:password},
     stdio:['ignore','pipe','inherit']
   });
   const exited=once(child,'exit');
@@ -204,7 +216,16 @@ test('Render demo, eski admin, cookie, Origin va sessiyani bekor qilish',async t
   assert.equal((await post('login',{email:'legacy@example.test',password:legacy})).status,401);
   const login={email:'asoschi@demo.uz',password};
   assert.equal((await post('login',login,{origin:'https://example.test'})).status,403);
-  const result=await post('login',login,{origin:'https://'+url.host});
+  assert.equal((await post('login',login,{origin:'https://'+url.host})).status,403);
+  for(const route of ['/api','/api/health','/api/bootstrap','/api/missing']){
+    const response=await fetch(url.origin+route);
+    assert.match(response.headers.get('content-type'),/^application\/json/);
+    const json=await response.json();
+    if(route==='/api/bootstrap')assert.equal(json.temporaryDemo,true);
+    if(route==='/api/health')assert.equal(json.status,'healthy');
+    if(route==='/api'||route.endsWith('missing'))assert.ok(response.status>=400);
+  }
+  const result=await post('login',login,{origin:'https://startupuz-teal.vercel.app'});
   assert.equal(result.status,200);
   const header=result.headers.get('set-cookie');
   for(const flag of ['Secure','HttpOnly','SameSite=Strict'])assert.ok(header.includes(flag));
@@ -216,7 +237,10 @@ test('Render demo, eski admin, cookie, Origin va sessiyani bekor qilish',async t
   db.prepare('UPDATE sessions SET expires=? WHERE token=?').run(Math.floor(Date.now()/1000)+60,stored);
   assert.equal((await post('logout',{},{cookie})).status,200);
   assert.equal((await fetch(url.origin+'/api/cabinet',{headers:{cookie}})).status,401);
-  for(let i=0;i<10;i++)assert.equal((await post('login',{})).status,400);
+  const registration={email:'demo@example.org',password:randomUUID(),name:'Demo',role:'founder',city:'Toshkent'};
+  assert.equal((await post('register',registration)).status,400);
+  assert.equal((await post('register',{...registration,email:'demo@example.test'})).status,200);
+  for(let i=0;i<8;i++)assert.equal((await post('login',{})).status,400);
   assert.equal((await post('login',{})).status,429);
   assert.equal((await fetch(url.origin+'/api/health')).status,200);
 });

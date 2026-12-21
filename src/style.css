@@ -932,6 +932,15 @@ input[type="checkbox"] {
   flex: none;
 }
 
+input[type="range"] {
+  padding: 0;
+  border: none;
+  background: transparent;
+  accent-color: var(--accent);
+  min-height: 28px;
+  cursor: pointer;
+}
+
 .check {
   display: flex;
   align-items: center;

@@ -31,11 +31,8 @@ server {
     # Allow 20 MB PDF pitch deck uploads (base64 encoded ~29 MB)
     client_max_body_size 30m;
 
-    # Security headers
+    # HSTS (other app security headers like CSP, X-Frame-Options, Referrer-Policy are set by Node.js)
     add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
-    add_header X-Content-Type-Options "nosniff" always;
-    add_header X-Frame-Options "DENY" always;
-    add_header Referrer-Policy "same-origin" always;
 
     # Gzip compression for JS/CSS/JSON
     gzip on;

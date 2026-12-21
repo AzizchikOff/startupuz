@@ -412,7 +412,7 @@ export function Modal({ spec, close }: { spec: ModalSpec; close: () => void }) {
   useEffect(() => {
     const dialog = ref.current;
     const previousFocus = document.activeElement as HTMLElement | null;
-    dialog?.showModal();
+    if (dialog && !dialog.open) dialog.showModal();
     return () => {
       if (previousFocus && typeof previousFocus.focus === 'function') {
         previousFocus.focus();

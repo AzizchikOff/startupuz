@@ -177,6 +177,7 @@ async function authenticate(path,b,token,ip,res) {
   const pw=b.password;
   check(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)&&typeof pw==='string'&&pw.length>=8&&pw.length<=128,'Email va parolni tekshiring.',400);
   const registering=path==='register';
+  if(registering && values.demo && production)check(email.endsWith('@example.test'),'Demo uchun @example.test manzilidan foydalaning.',400);
   if(registering)check(['founder','investor'].includes(b.role),'Rolni tanlang.',400);
   const current=registering?null:get('SELECT pw FROM users WHERE email=? AND active=1',email);
   const salt=current?.pw?.split(':')[0]||randomBytes(16).toString('hex');
@@ -291,12 +292,12 @@ function save(b,u) {
   data.funding=b.funding===true;
   data.public_pdf=b.public_pdf===true;
   data.step=Number.isInteger(b.step)&&b.step>=0&&b.step<=4?b.step:0;
-  data.amount=data.funding&&b.amount!=null&&b.amount!==''?Number(b.amount):null;
+  data.amount=data.funding&&b.amount!=null&&String(b.amount).trim()!==''?Number(b.amount):null;
   check(['USD','UZS'].includes(data.currency)&& (data.amount===null||Number.isSafeInteger(data.amount)&&data.amount>0&&data.amount<=999999999999),'Summa va valyutani tekshiring.',400);
   if(data.demo) {
     let url;
     try{url=new URL(data.demo);}catch{}
-    check(url?.protocol==='https:'&&!url.username&&!url.password,'Demo uchun HTTPS havola kiriting.',400);
+    check(url?.protocol==='https:'&&Boolean(url.hostname)&&!url.username&&!url.password,'Demo uchun HTTPS havola kiriting.',400);
   }
   if(data.asset)check(get('SELECT 1 FROM assets WHERE id=? AND owner=?',data.asset,u.id),'PDF topilmadi.',400);
   if(b.submit===true) {
@@ -305,7 +306,7 @@ function save(b,u) {
     check(!data.funding||data.amount,'Investitsiya summasini kiriting.',400);
   }
   const raw=JSON.stringify(data);
-  if(!b.id) return {id:Number(run('INSERT INTO projects(owner,draft,state,created) VALUES(?,?,?,?)',u.id,raw,b.submit===true?'review':'draft',now()).lastInsertRowid)};
+  if(b.id===undefined||b.id===null||b.id==='') return {id:Number(run('INSERT INTO projects(owner,draft,state,created) VALUES(?,?,?,?)',u.id,raw,b.submit===true?'review':'draft',now()).lastInsertRowid)};
   const row=project(id(b.id));
   check(row.owner===u.id&&['draft','changes','published','archived'].includes(row.state));
   let live=row.live;
@@ -380,8 +381,8 @@ function setDirectory(b,u) {
   if(b.visible!==true) { run('DELETE FROM investor_directory WHERE uid=?',u.id); return ok; }
   const sectors=Array.isArray(b.sectors)?[...new Set(b.sectors)]:[];
   const stage=b.stage||'';
-  const low=b.min_amount===''||b.min_amount===null||b.min_amount===undefined?null:Number(b.min_amount);
-  const high=b.max_amount===''||b.max_amount===null||b.max_amount===undefined?null:Number(b.max_amount);
+  const low=b.min_amount===null||b.min_amount===undefined||String(b.min_amount).trim()===''?null:Number(b.min_amount);
+  const high=b.max_amount===null||b.max_amount===undefined||String(b.max_amount).trim()===''?null:Number(b.max_amount);
   const dirRegions=Array.isArray(b.regions)?[...new Set(b.regions.map(x=>typeof x==='string'?x.trim():'').filter(Boolean))]:[];
   check(dirRegions.length<=20&&dirRegions.every(x=>x.length<=80),'Hudud tanlovini tekshiring.',400);
   check(sectors.length>0&&sectors.every(x=>categories.includes(x))&&(!stage||stages.includes(stage))&&['USD','UZS'].includes(b.currency),'Soha, bosqich va valyutani tekshiring.',400);
@@ -413,7 +414,7 @@ function chatAccess(rid,u) {
   return r;
 }
 function chatList(u) {
-  return all(`SELECT r.id,p.live,i.name AS investor_name,f.name AS founder_name,
+  return all(`SELECT r.id,r.founder,p.live,i.name AS investor_name,f.name AS founder_name,
       (SELECT count(*) FROM chat_messages m WHERE m.request_id=r.id AND m.sender<>?
       AND m.id>COALESCE(cr.last_id,0)) AS unread
     FROM requests r JOIN projects p ON p.id=r.pid
@@ -423,7 +424,7 @@ function chatList(u) {
       AND i.active=1 AND f.active=1 AND p.live IS NOT NULL
       AND p.state NOT IN ('archived','hidden') ORDER BY r.id DESC`,u.id,u.id,u.id,u.id)
     .map(r=>({id:r.id,title:safeJson(r.live,{}).title||'Nomsiz loyiha',
-      peer:u.role==='founder'?r.investor_name:r.founder_name,unread:r.unread}));
+      peer:r.founder===u.id?r.investor_name:r.founder_name,unread:r.unread}));
 }
 function chatSend(b,u) {
   const rid=id(b.id);
@@ -498,7 +499,10 @@ function mutations(path,b,u,token,res) {
     case 'user-state': {
       check(u.role==='admin');
       const target=id(b.id), reason=str(b.reason,500,2,'Sabab');
-      if(path==='report-close') run('UPDATE reports SET closed=1 WHERE id=?',target);
+      if(path==='report-close') {
+        check(get('SELECT 1 FROM reports WHERE id=? AND closed=0',target),'Shikoyat topilmadi.',404);
+        run('UPDATE reports SET closed=1 WHERE id=?',target);
+      }
       else {
         const other=get('SELECT role FROM users WHERE id=?',target);
         check(other&&other.role!=='admin'&&typeof b.active==='boolean');
@@ -565,7 +569,7 @@ function frontend(path,res) {
     const name=path.slice(8);
     const ext=name.split('.').at(-1);
     const type=Object.hasOwn(assetTypes,ext)&&assetTypes[ext];
-    check(/^[a-zA-Z0-9_.-]+$/.test(name)&&type,'Fayl topilmadi.',404);
+    check(/^[a-zA-Z0-9_.-]+$/.test(name)&&!name.includes('..')&&type,'Fayl topilmadi.',404);
     const asset=new URL('assets/'+name,dist);
     check(existsSync(asset),'Fayl topilmadi.',404);
     res.setHeader('Cache-Control','public, max-age=31536000, immutable');
@@ -588,7 +592,7 @@ const server=createServer(async(req,res)=>{
     const path=parsedUrl.pathname;
     const token=req.headers.cookie?.match(/(?:^|;\s*)sh_session=([^;]+)/)?.[1]||'';
     check(['GET','POST'].includes(req.method),'Metod qo‘llanmaydi.',405);
-    if(!path.startsWith('/api/')){
+    if(path!=='/api' && !path.startsWith('/api/')){
       check(req.method==='GET','Sahifa topilmadi.',404);
       return frontend(path,res);
     }
@@ -604,7 +608,10 @@ const server=createServer(async(req,res)=>{
     }
     if(req.method==='POST'){
       check(req.headers['sec-fetch-site']!=='cross-site');
-      if(production && req.headers.origin)check(req.headers.origin==='https://'+req.headers.host);
+      if(production && req.headers.origin) {
+        const allowedOrigin=process.env.STARTUPHUB_PUBLIC_ORIGIN || 'https://'+req.headers.host;
+        check(req.headers.origin===allowedOrigin);
+      }
       if(action==='upload'){
         const uploader=account(token);
         check(uploader,'Avval hisobga kiring.',401);

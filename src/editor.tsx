@@ -135,7 +135,7 @@ export default function Editor({ id }: { id: number | null }) {
         return [k, labels[k as Field] + ' kamida ' + length + ' belgi bo‘lsin.'];
       }
     }
-    if (index === 2 && draft.funding && (!/^\d{1,12}$/.test(draft.amount) || Number(draft.amount) < 1)) {
+    if (index === 2 && draft.funding && (!/^\d{1,12}$/.test(draft.amount.trim()) || Number(draft.amount.trim()) < 1)) {
       return ['amount', 'Musbat butun summa kiriting.'];
     }
     if (index === 3 && draft.demo) {
@@ -283,11 +283,18 @@ export default function Editor({ id }: { id: number | null }) {
               className="flex items-center gap-2 text-left w-full"
               style={{ background: 'transparent', border: 'none', color: 'inherit', padding: 0 }}
               onClick={() => {
-                if (index <= step || validate(step)) {
+                if (index <= step) {
                   setStep(index);
                   setError('');
                   setInvalid('');
+                  return;
                 }
+                for (let i = step; i < index; i++) {
+                  if (!validate(i)) return;
+                }
+                setStep(index);
+                setError('');
+                setInvalid('');
               }}
             >
               <span>{index < step ? <Check size={14} /> : index + 1}</span>
@@ -415,12 +422,12 @@ export default function Editor({ id }: { id: number | null }) {
           <div className="stack">
             <article className="preview stack">
               <div className="flex flex-wrap gap-2">
-                <Chip>{draft.category}</Chip>
-                <Chip>{draft.stage}</Chip>
-                <Chip>{draft.city}</Chip>
+                {draft.category && <Chip>{draft.category}</Chip>}
+                {draft.stage && <Chip>{draft.stage}</Chip>}
+                {draft.city && <Chip>{draft.city}</Chip>}
               </div>
-              <h3>{draft.title}</h3>
-              <p>{draft.summary}</p>
+              <h3>{draft.title || 'Nomsiz loyiha'}</h3>
+              {draft.summary && <p>{draft.summary}</p>}
               <strong>
                 {draft.funding && draft.amount
                   ? money(Number(draft.amount), draft.currency)

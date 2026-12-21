@@ -20,7 +20,7 @@ import {
   Sparkles,
   UsersRound,
 } from 'lucide-react';
-import { api, errorText, funding, money, roles, status } from './data';
+import { amountRange, api, errorText, funding, roles, status } from './data';
 import type { Chat, Inquiry, Investor, Message, Project } from './data';
 import { evaluateReadiness, matchStartupInvestor } from './intelligence';
 import {
@@ -373,11 +373,7 @@ function FounderCommandCenter() {
                 {investor.bio && <p style={{ fontSize: 13 }}>{investor.bio}</p>}
                 <MatchPanel match={match} />
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <small>
-                    {investor.min_amount !== null || investor.max_amount !== null
-                      ? `${investor.min_amount ?? 0} – ${investor.max_amount ?? '∞'} ${investor.currency}`
-                      : 'Summa kelishuv asosida'}
-                  </small>
+                  <small>{amountRange(investor.min_amount, investor.max_amount, investor.currency, 'Summa kelishuv asosida')}</small>
                   {currentProject.state === 'published' ? (
                     <button className="btn primary sm" onClick={() => sendInvite(investor)}>
                       Taklif yuborish
@@ -566,7 +562,7 @@ function InvestorIntelligence() {
               <Chip>{myProfile.stage || 'Barcha bosqichlar'}</Chip>
               <Chip>
                 {myProfile.min_amount !== null || myProfile.max_amount !== null
-                  ? `${myProfile.min_amount ?? 0} – ${myProfile.max_amount ?? '∞'} ${myProfile.currency}`
+                  ? amountRange(myProfile.min_amount, myProfile.max_amount, myProfile.currency)
                   : `${myProfile.currency} (kelishuv asosida)`}
               </Chip>
               <Chip>{myProfile.regions?.length ? myProfile.regions.join(', ') : 'Hudud belgilanmagan'}</Chip>
@@ -1197,6 +1193,11 @@ function InvestorSettings() {
           <label className="check">
             <input type="checkbox" name="visible" defaultChecked={!!match} /> Katalogda ko‘rinish va taklif qabul qilish
           </label>
+          {!user?.contact && (
+            <p className="disclaimer-note">
+              Takliflarni qabul qilish uchun <Link to="/kabinet/sozlamalar" className="text-btn">Profil sozlamalarida</Link> aloqa manzilini kiriting.
+            </p>
+          )}
           <fieldset>
             <legend>Qiziqish sohalari</legend>
             <div className="check-grid">
@@ -1547,18 +1548,23 @@ function Admin() {
       {!projects.length && <Empty>E’lon qilingan loyiha yo‘q.</Empty>}
 
       <h2>Shikoyatlar ({cabinet.reports?.length ?? 0})</h2>
-      {cabinet.reports?.map((r) => (
-        <article className="panel stack" key={r.id}>
-          <Link to={'/startaplar/' + r.pid}>Loyiha #{r.pid}</Link>
-          <p>{r.reason}</p>
-          <button
-            className="btn ghost sm"
-            onClick={() => action('Shikoyatni yopish', 'report-close', { id: r.id })}
-          >
-            Ishni yopish
-          </button>
-        </article>
-      ))}
+      {cabinet.reports?.map((r) => {
+        const reported = cabinet.queue?.find((p) => p.id === r.pid);
+        return (
+          <article className="panel stack" key={r.id}>
+            <Link to={'/startaplar/' + r.pid}>
+              {reported?.title ? `${reported.title} (#${r.pid})` : `Loyiha #${r.pid}`}
+            </Link>
+            <p>{r.reason}</p>
+            <button
+              className="btn ghost sm"
+              onClick={() => action('Shikoyatni yopish', 'report-close', { id: r.id })}
+            >
+              Ishni yopish
+            </button>
+          </article>
+        );
+      })}
       {!cabinet.reports?.length && <Empty>Ochiq shikoyat yo‘q.</Empty>}
 
       <h2>Hisoblar ({cabinet.users?.length ?? 0})</h2>
@@ -1595,6 +1601,7 @@ function Admin() {
             · #{a.target}
           </strong>
           {a.reason && <p>{a.reason}</p>}
+          {a.created && <small>{new Date(a.created * 1000).toLocaleString('uz-UZ')}</small>}
         </article>
       ))}
       {!cabinet.audit?.length && <Empty>Audit yozuvlari yo‘q.</Empty>}

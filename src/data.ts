@@ -173,9 +173,11 @@ export const roles: Record<Role, string> = {
 
 export async function api<T = unknown>(route: string, body?: object, signal?: AbortSignal): Promise<T> {
   let response: Response;
+  let rawText: string | undefined;
+  const timeout = AbortSignal.timeout(route === 'bootstrap' || route === 'upload' ? 90000 : 30000);
   try {
     response = await fetch('/api/' + route, {
-      signal,
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
       ...(body === undefined
         ? {}
         : {
@@ -184,12 +186,18 @@ export async function api<T = unknown>(route: string, body?: object, signal?: Ab
             body: JSON.stringify(body),
           }),
     });
+    if (response.headers.get('content-type')?.split(';')[0].trim().toLowerCase() === 'application/json') {
+      rawText = await response.text();
+    }
   } catch (err) {
+    if (timeout.aborted) throw new Error('Server javobi kechikdi. Sahifani yangilab, natijani tekshiring.');
     if (err instanceof DOMException && err.name === 'AbortError') throw err;
     throw new Error('Serverga ulanib bo‘lmadi. Internet yoki server holatini tekshiring.');
   }
+  if (rawText === undefined) {
+    throw new Error('API JSON qaytarmadi (' + response.status + '). Birozdan so‘ng qayta urinib ko‘ring.');
+  }
 
-  const rawText = await response.text();
   let data: unknown = null;
   if (rawText.trim()) {
     try {
@@ -224,6 +232,15 @@ export const money = (value: number, currency: string) =>
 
 export const funding = (project: Pick<Project, 'funding' | 'amount' | 'currency'>) =>
   project.funding && project.amount ? money(project.amount, project.currency) : 'Investitsiya izlamayapti';
+
+export const amountRange = (min: number | null, max: number | null, currency: string, fallback = 'Kelishuv asosida') =>
+  min !== null && max !== null
+    ? `${money(min, '').trim()} – ${money(max, currency)}`
+    : min !== null
+      ? `${money(min, currency)} dan`
+      : max !== null
+        ? `${money(max, currency)} gacha`
+        : fallback;
 
 export const errorText = (error: unknown) => {
   if (error instanceof DOMException && error.name === 'AbortError') return '';

@@ -32,7 +32,7 @@ async function run() {
       const page = await browser.newPage();
       page.setDefaultTimeout(5000);
       page.on('pageerror',e=>errors.push(e.message));
-      page.on('response',r=>{if(r.status()>=400) errors.push(r.status()+' '+r.url())});
+      page.on('response',r=>{if(r.status()>=400 && !(r.status()===404 && r.url()===base+'/api/bootstrap' && r.headers()['content-type']==='text/plain')) errors.push(r.status()+' '+r.url())});
       if(email){
         await page.goto(base+'/kirish');
         await page.fill('[name=email]',email);
@@ -52,6 +52,16 @@ async function run() {
           if(overflow>1) errors.push([path,width,overflow]);
         }
         console.log(path,await heading.innerText());
+      }
+      if(!email){
+        await page.locator('.nav-toggle').click();
+        await page.locator('#navigation a[href="/startaplar"]').click();
+        await page.waitForURL(base+'/startaplar');
+        await page.route('**/api/bootstrap', route=>route.fulfill({status:404,contentType:'text/plain',body:'Not Found'}),{times:1});
+        await page.reload();
+        await page.getByText(/API JSON qaytarmadi/).waitFor();
+        await page.getByRole('button',{name:'Qayta urinish'}).click();
+        await page.locator('main h1,main h2').first().waitFor();
       }
       await page.close();
     }

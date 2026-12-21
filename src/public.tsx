@@ -1,4 +1,4 @@
-import { useDeferredValue, useMemo, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
@@ -18,7 +18,7 @@ import {
   UsersRound,
   Zap,
 } from 'lucide-react';
-import { api, errorText, funding, money, normalize, status } from './data';
+import { amountRange, api, errorText, funding, normalize, status } from './data';
 import type { Investor } from './data';
 import { evaluateReadiness, matchStartupInvestor } from './intelligence';
 import {
@@ -216,7 +216,12 @@ export function Catalog() {
   const max = params.get('max') ?? '';
   const fund = params.get('funding') ?? '';
   const hasPdf = params.get('pdf') ?? '';
-  const invalid = Boolean((!cur && (min || max || sort === 'up' || sort === 'down')) || (min && max && Number(min) > Number(max)) || Number(min) < 0 || Number(max) < 0);
+  const invalid = Boolean(
+    (!cur && (min || max || sort === 'up' || sort === 'down')) ||
+      (min !== '' && (!Number.isFinite(Number(min)) || Number(min) < 0)) ||
+      (max !== '' && (!Number.isFinite(Number(max)) || Number(max) < 0)) ||
+      (min && max && Number(min) > Number(max))
+  );
 
   const enriched = useMemo(() => {
     return projects.map((p) => ({
@@ -385,7 +390,11 @@ export function Catalog() {
                       ? v === 'yes'
                         ? 'PDF mavjud'
                         : 'PDF yo‘q'
-                      : v}{' '}
+                      : k === 'min'
+                        ? 'Min: ' + v
+                        : k === 'max'
+                          ? 'Maks: ' + v
+                          : v}{' '}
                   ×
                 </button>
               ))}
@@ -486,7 +495,7 @@ export function Catalog() {
 }
 
 export function Investors() {
-  const { user, projects, cabinet, categories, stages, toast } = useWorkspace();
+  const { user, projects, cabinet, categories, stages, reload, toast } = useWorkspace();
   const { data, error, refresh } = useRemote<Investor[]>('investors');
   const [params, setParams] = useSearchParams();
   const [modal, setModal] = useState<ModalSpec | null>(null);
@@ -552,7 +561,11 @@ export function Investors() {
           <p>Taklif qabul qilingach, {user.contact} manzili investorga ochiladi.</p>
           <label>
             Loyiha
-            <select name="pid" required defaultValue={activeProject?.id || ownPublished[0].id}>
+            <select
+              name="pid"
+              required
+              defaultValue={ownPublished.some((p) => p.id === activeProject?.id) ? activeProject!.id : ownPublished[0].id}
+            >
               {ownPublished.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.title}
@@ -568,6 +581,7 @@ export function Investors() {
       ),
       run: async (fd) => {
         await api('invite', { pid: Number(fd.get('pid')), investor: i.id, message: fd.get('message') });
+        await reload();
         toast('Taklif yuborildi.');
       },
     });
@@ -671,15 +685,7 @@ export function Investors() {
                   Bosqich: {i.stage || 'Barcha bosqichlar'} · Hudud:{' '}
                   {i.regions?.length ? i.regions.join(', ') : i.city || 'Ko‘rsatilmagan'}
                 </p>
-                <strong>
-                  {i.min_amount !== null && i.max_amount !== null
-                    ? money(i.min_amount, '').trim() + ' – ' + money(i.max_amount, i.currency)
-                    : i.min_amount !== null
-                      ? money(i.min_amount, i.currency) + ' dan'
-                      : i.max_amount !== null
-                        ? money(i.max_amount, i.currency) + ' gacha'
-                        : 'Kelishuv asosida'}
-                </strong>
+                <strong>{amountRange(i.min_amount, i.max_amount, i.currency)}</strong>
 
                 {match && (
                   <details>
@@ -739,7 +745,10 @@ export function Detail() {
     );
   }
 
-  const request = cabinet.requests.find((r) => r.pid === p.id && ['pending', 'accepted'].includes(r.state));
+  const request =
+    user?.role === 'investor'
+      ? cabinet.requests.find((r) => r.pid === p.id && ['pending', 'accepted'].includes(r.state))
+      : undefined;
   const saved = cabinet.favorites.includes(p.id);
   const pdf = p.asset && (p.public_pdf || request?.state === 'accepted' || user?.role === 'admin' || user?.id === p.owner);
 
@@ -927,12 +936,16 @@ export function returnAfterLogin(search: string) {
 }
 
 export function Auth({ register = false }: { register?: boolean }) {
-  const { reload, regions } = useWorkspace();
+  const { reload, regions, temporaryDemo } = useWorkspace();
   const { search } = useLocation();
   const query = new URLSearchParams(search);
   const returnPath = returnAfterLogin(search);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    setError('');
+  }, [register]);
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -988,6 +1001,7 @@ export function Auth({ register = false }: { register?: boolean }) {
           )}
           <label>
             Email
+            {register && temporaryDemo && <small>Faqat @example.test manzili, taxallus va sinov parolidan foydalaning.</small>}
             <input name="email" type="email" autoComplete="email" required maxLength={180} />
           </label>
           <label>

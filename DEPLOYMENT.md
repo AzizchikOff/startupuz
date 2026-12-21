@@ -30,3 +30,9 @@ Hozir PostgreSQL adapteri mavjud emas. DATABASE_URL o‘zi bazani almashtirmaydi
 4. Maxfiy parametrlar yuqorida ko‘rsatilgan. Blueprint `NODE_ENV`, `NODE_VERSION`, `HOST`, `STARTUPHUB_SECURE_COOKIE`, `STARTUPHUB_TRUST_PROXY` va `STARTUPHUB_DB` ni belgilaydi. `PORT` ni Render beradi. `STARTUPHUB_DEMO_PASSWORD` avtomatik generatsiya qilinadi. `STARTUPHUB_ADMIN_EMAIL` va `STARTUPHUB_ADMIN_PASSWORD` ni Dashboard’da kiriting. Admin paroli 12–128 belgili va demo parolidan farqli bo‘lsin. Hech birini brauzer buildiga kiritmang.
 5. Events va Logs orqali build va health holatini tekshiring. Dashboard bergan HTTPS URL uchun `curl -fsS "$BASE_URL/api/health"` bajaring. Yuqoridagi rol sinovlarini faqat sun’iy ma’lumotlar bilan bajaring. PDF hisob bo‘yicha 60 MB, demo umumiy 200 MB, fayl bo‘yicha 20 MB. Yuklangan, ammo loyihaga biriktirilmagan fayllar ham hisobga kiradi.
 6. Xatolikda Dashboard → Events orqali avvalgi muvaffaqiyatli deployni tanlab Rollback bajaring. Agar mavjud bo‘lmasa Manual Deploy → Deploy a specific commit orqali tasdiqlangan xavfsiz commitni tanlang. Dastlabki relizda xavfsiz oldingi build bo‘lmasa servisni Suspend qiling. Eski standart adminli versiyani qayta ochmang.
+
+### Vercel va Render
+
+Render Free xizmatida render.yaml sozlamalarini qo‘llang. STARTUPHUB_PUBLIC_ORIGIN brauzerdagi aniq HTTPS manziliga mos bo‘lsin. Demo uchun faqat sun’iy ma’lumot, @example.test email va sinov hujjatlarini ishlating.
+
+Render bergan manzilda /api/health va /api/bootstrap javoblarini tekshiring. Vercel loyihasida STARTUPHUB_RENDER_ORIGIN qiymatini shu HTTPS manzilga o‘rnating (oxirida / bo‘lmasin). vercel.ts ushbu qiymatsiz yig‘ishni to‘xtatadi. Preview muhitini alohida demo xizmatiga ulang. Yangi deploydan so‘ng Vercel orqali JSON, sessiya cookie, SPA refresh va PDF ruxsatlarini qayta tekshiring.

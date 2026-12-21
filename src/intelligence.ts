@@ -340,21 +340,24 @@ export function evaluateReadiness(
   if (project.demo) {
     try {
       const u = new URL(project.demo);
-      hasValidDemo = u.protocol === 'https:' && !u.username && !u.password;
+      hasValidDemo = u.protocol === 'https:' && Boolean(u.hostname) && !u.username && !u.password;
     } catch {
       hasValidDemo = false;
     }
   }
   const mvpScore = Math.min(25, baseStagePts + (hasValidDemo ? 5 : 0));
   if (mvpScore < 25) {
-    const tip = !hasValidDemo
-      ? 'Ishlaydigan prototip yoki MVP uchun HTTPS demo havolasini biriktiring.'
-      : 'Prototipdan MVP va ilk mijozlar bosqichiga o‘tish natijalarini yangilang.';
+    const missingStage = !STAGE_ORDER.includes(project.stage);
+    const tip = missingStage
+      ? 'Loyihaning rivojlanish bosqichini (G‘oya, Prototip, MVP…) belgilang.'
+      : !hasValidDemo
+        ? 'Ishlaydigan prototip yoki MVP uchun HTTPS demo havolasini biriktiring.'
+        : 'Prototipdan MVP va ilk mijozlar bosqichiga o‘tish natijalarini yangilang.';
     recommendations.push({
       criterion: 'MVP yoki prototip',
       gain: 25 - mvpScore,
       tip,
-      stepIndex: hasValidDemo ? 0 : 3,
+      stepIndex: missingStage || hasValidDemo ? 0 : 3,
     });
   }
 
