@@ -35,4 +35,4 @@ Hozir PostgreSQL adapteri mavjud emas. DATABASE_URL o‘zi bazani almashtirmaydi
 
 Render Free xizmatida render.yaml sozlamalarini qo‘llang. STARTUPHUB_PUBLIC_ORIGIN brauzerdagi aniq HTTPS manziliga mos bo‘lsin. Demo uchun faqat sun’iy ma’lumot, @example.test email va sinov hujjatlarini ishlating.
 
-Render bergan manzilda /api/health va /api/bootstrap javoblarini tekshiring. Vercel loyihasida STARTUPHUB_RENDER_ORIGIN qiymatini shu HTTPS manzilga o‘rnating (oxirida / bo‘lmasin). vercel.ts ushbu qiymatsiz yig‘ishni to‘xtatadi. Preview muhitini alohida demo xizmatiga ulang. Yangi deploydan so‘ng Vercel orqali JSON, sessiya cookie, SPA refresh va PDF ruxsatlarini qayta tekshiring.
+Render bergan manzilda /api/health va /api/bootstrap javoblarini tekshiring. Vercel loyihasida STARTUPHUB_RENDER_ORIGIN qiymatini shu HTTPS manzilga o‘rnating (oxirida / bo‘lmasin). Vercel marshrutlari vercel.json ichida statik berilgan. Backend o‘zgarsa, API destination manzilini ham yangilang. Preview ham shu demo API ga yo‘naltiriladi. Yangi deploydan so‘ng Vercel orqali JSON, sessiya cookie, SPA refresh va PDF ruxsatlarini qayta tekshiring.
