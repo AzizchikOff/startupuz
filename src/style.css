@@ -95,9 +95,8 @@ h3 {
 }
 
 .frame {
-  width: 100%;
-  max-width: 1440px;
-  padding-inline: clamp(16px, 2.5vw, 44px);
+  --gutter: clamp(24px, 2.5vw, 48px);
+  width: min(1800px, 100% - 2 * var(--gutter));
   margin-inline: auto;
 }
 
@@ -354,8 +353,8 @@ main {
 
 .hero-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
-  gap: clamp(24px, 4.5vw, 84px);
+  grid-template-columns: min(55%, 820px) minmax(0, 1fr);
+  gap: clamp(24px, 2.5vw, 48px);
   align-items: center;
   min-height: 450px;
   padding-block: clamp(36px, 5vw, 76px);
@@ -381,7 +380,7 @@ main {
 }
 
 .hero h1 {
-  font-size: clamp(36px, 4.6vw, 76px);
+  font-size: clamp(36px, 4.6vw, 84px);
   line-height: 1.04;
   letter-spacing: -0.055em;
   text-wrap: balance;
@@ -394,7 +393,7 @@ main {
 
 .hero-copy > p {
   font-size: clamp(15px, 1.15vw, 19px);
-  max-width: 580px;
+  max-width: 62ch;
   line-height: 1.65;
 }
 
@@ -412,7 +411,7 @@ main {
 
 .hero-search {
   padding: 6px 6px 6px 14px;
-  width: min(100%, 600px);
+  width: min(100%, 720px);
 }
 
 .hero-search input,
@@ -756,7 +755,7 @@ main {
 .catalog-layout,
 .dashboard {
   display: grid;
-  grid-template-columns: minmax(220px, 260px) minmax(0, 1fr);
+  grid-template-columns: clamp(228px, 19vw, 304px) minmax(0, 1fr);
   gap: clamp(14px, 1.6vw, 26px);
   align-items: start;
 }
@@ -855,12 +854,20 @@ main {
 
 .detail-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(270px, 340px);
+  grid-template-columns: minmax(0, 1fr) clamp(270px, 25vw, 420px);
   gap: 18px;
   align-items: start;
 }
 
+.body-panel p {
+  max-width: 85ch;
+}
+
 /* Auth & Forms */
+.dashboard form.panel {
+  width: min(100%, 1120px);
+}
+
 .auth-grid {
   margin-inline: auto;
   max-width: 1080px;
@@ -1202,7 +1209,7 @@ legend {
 
 .bubble {
   align-self: flex-start;
-  max-width: 88%;
+  max-width: min(88%, 72ch);
   padding: 9px 13px;
   border-radius: 11px;
   background: #1b2a40;
@@ -1312,6 +1319,13 @@ footer {
   font-size: 13px;
 }
 
+@media (min-width: 1600px) {
+  .catalog-cards,
+  .dash-cards {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 1050px) {
   .cards {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1408,6 +1422,9 @@ footer {
 }
 
 @media (max-width: 490px) {
+  .frame {
+    --gutter: 16px;
+  }
   .nav-bar {
     gap: 6px;
   }
